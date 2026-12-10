@@ -1,0 +1,549 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="description" content="Offline-first family kitchen inventory, 7-day meal &amp; leftover board, and Aldi/Lidl shopping list powered by Gemini AI." />
+  <meta name="theme-color" content="#0f172a" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Kitchen Hub" />
+
+  <title>Family Kitchen Hub</title>
+
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png" />
+  <link rel="icon" type="image/svg+xml" href="./icons/icon.svg" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body data-mobile-tab="stock">
+
+  <!-- PWA UPDATE BANNER -->
+  <div id="swUpdateBanner" class="top-banner banner-update hidden" role="status">
+    <span>✨ A newer version of Family Kitchen Hub is ready.</span>
+    <button type="button" id="swReloadBtn" class="btn btn-sm btn-amber">Update Now</button>
+  </div>
+
+  <!-- OFFLINE STATUS BANNER -->
+  <div id="offlineBanner" class="top-banner banner-offline hidden" role="status">
+    <span>📡 You're offline — all changes are saved on this device and will sync automatically when you're back online.</span>
+  </div>
+
+  <!-- TOP NAVIGATION -->
+  <header class="app-header">
+    <div class="header-inner">
+      <div class="brand">
+        <div class="brand-icon">
+          <img src="./icons/icon-192.png" alt="Family Kitchen Hub" />
+        </div>
+        <div>
+          <h1 class="brand-title">Family Kitchen Hub</h1>
+          <p class="brand-subtitle">Inventory • 7-Day Meals • Aldi/Lidl List</p>
+        </div>
+      </div>
+
+      <div class="header-actions">
+        <button type="button" id="installAppBtn" class="btn btn-emerald hidden" title="Install as an App">
+          📲 Install App
+        </button>
+        <button type="button" data-action="open-modal" data-modal="staplesModal" class="btn btn-surface">
+          🧂 Spices (<span id="staplesCountBadge">0</span>)
+        </button>
+        <button type="button" id="cloudStatusBtn" data-action="pull-cloud" class="btn btn-surface" title="Tap to refresh from Google Sheet">
+          <span id="cloudStatusDot" class="status-dot dot-amber"></span>
+          <span id="cloudStatusText">Local Mode</span>
+        </button>
+        <button type="button" data-action="open-modal" data-modal="syncModal" class="btn btn-surface text-sky">
+          <span id="aiKeyDot" class="status-dot dot-amber"></span>
+          <span>☁️ Sync &amp; AI</span>
+        </button>
+        <button type="button" data-action="clear-week" class="btn btn-rose-soft" title="Clear all 7 days">
+          ↺ Reset Week
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="app-main">
+
+    <!-- SECTION 1: 3-ZONE INVENTORY + OUT OF STOCK BANK -->
+    <section class="card-panel tab-pane" data-pane="stock" aria-label="Kitchen Inventory">
+      <div class="section-header">
+        <div>
+          <h2 class="section-title">🧊 What's in the House</h2>
+          <p class="section-desc">Track Fridge, Freezer &amp; Cupboard stock. Items in Fridge turn amber at 3 days and red at 5+ days.</p>
+        </div>
+        <div class="action-row">
+          <button type="button" id="aiInventBtn" data-action="ai-invent" class="btn btn-emerald-soft">
+            🤖 Invent New Recipes (AI)
+          </button>
+          <button type="button" data-action="suggest-regulars" class="btn btn-amber-soft">
+            ✨ Match Regulars
+          </button>
+        </div>
+      </div>
+
+      <!-- Zone Selector + Voice/Text Quick Dump -->
+      <div class="inventory-toolbar">
+        <div class="zone-switcher" role="tablist" aria-label="Target storage zone">
+          <button type="button" data-action="set-zone" data-zone="Auto" id="zoneBtn-Auto" class="zone-btn active">✨ AI Auto</button>
+          <button type="button" data-action="set-zone" data-zone="Fridge" id="zoneBtn-Fridge" class="zone-btn">🥬 Fridge</button>
+          <button type="button" data-action="set-zone" data-zone="Freezer" id="zoneBtn-Freezer" class="zone-btn">❄️ Freezer</button>
+          <button type="button" data-action="set-zone" data-zone="Cupboard" id="zoneBtn-Cupboard" class="zone-btn">🥫 Cupboard</button>
+          <button type="button" data-action="set-zone" data-zone="Out of Stock" id="zoneBtn-OutOfStock" class="zone-btn">🛒 Out of Stock</button>
+        </div>
+
+        <div class="input-row">
+          <input id="chipInput" type="text" class="text-input" placeholder="e.g. 2 tins chopped tomatoes, milk, chicken breasts..." autocomplete="off" />
+          <button type="button" id="micBtn" data-action="toggle-voice" title="Voice Dictation" class="btn btn-surface text-rose" aria-label="Voice dictation">
+            🎤
+          </button>
+          <button type="button" id="addChipBtn" data-action="add-chips" class="btn btn-emerald">
+            + Add
+          </button>
+        </div>
+      </div>
+
+      <p class="hint-text">
+        Use <b>+/-</b> for quantities, tap <b>⇄</b> (or drag on desktop) to move zones. Removing an item moves it to <b>Out of Stock</b> &amp; auto-adds it to your shopping list!
+      </p>
+
+      <!-- 3 Storage Columns -->
+      <div class="zones-grid">
+        <div class="zone-box dropzone" data-drop-zone="Fridge">
+          <div class="zone-box-header">
+            <span class="zone-label fridge">🥬 Fridge &amp; Chilled</span>
+            <span id="count-Fridge" class="zone-count">0 items</span>
+          </div>
+          <div id="chips-Fridge" class="chips-col"></div>
+        </div>
+
+        <div class="zone-box dropzone" data-drop-zone="Freezer">
+          <div class="zone-box-header">
+            <span class="zone-label freezer">❄️ Freezer</span>
+            <span id="count-Freezer" class="zone-count">0 items</span>
+          </div>
+          <div id="chips-Freezer" class="chips-col"></div>
+        </div>
+
+        <div class="zone-box dropzone" data-drop-zone="Cupboard">
+          <div class="zone-box-header">
+            <span class="zone-label cupboard">🥫 Cupboard &amp; Tins</span>
+            <span id="count-Cupboard" class="zone-count">0 items</span>
+          </div>
+          <div id="chips-Cupboard" class="chips-col"></div>
+        </div>
+      </div>
+
+      <!-- Out of Stock Bank -->
+      <div class="zone-box out-of-stock dropzone" data-drop-zone="Out of Stock">
+        <div class="zone-box-header">
+          <span class="zone-label oos">🛒 Out of Stock (Saved Bank &amp; Auto-Added to Shopping List)</span>
+          <span id="count-OutOfStock" class="zone-count">0 items</span>
+        </div>
+        <div id="chips-OutOfStock" class="chips-wrap"></div>
+      </div>
+
+      <!-- Use It Up / AI Invented Output -->
+      <div id="useItUpBox" class="ai-panel hidden"></div>
+    </section>
+
+    <!-- SECTION 2: 7-DAY INTERACTIVE MEAL BOARD -->
+    <section class="tab-pane" data-pane="week" aria-label="7-Day Meal Board" style="display:flex;flex-direction:column;gap:0.85rem;">
+      <div class="section-header">
+        <div>
+          <h2 class="section-title">📅 7-Day Meal &amp; Leftover Board</h2>
+          <p class="section-desc">Use "♻️ Eat Twice" for batch/transformer meals, "⇄ Swap" to trade nights, or "👨‍🍳 Cook View" for hands-free cooking with timers.</p>
+        </div>
+        <button type="button" data-action="freshness-check" class="btn btn-sky-soft">
+          🔍 AI Freshness &amp; Schedule Check
+        </button>
+      </div>
+
+      <div id="swapAuditBox" class="alert-box alert-sky hidden"></div>
+      <div id="weekGrid" class="week-grid"></div>
+    </section>
+
+    <!-- SECTION 3 & 4 SPLIT: GROCERY EXPORTER + REGULARS BANK -->
+    <div class="split-grid">
+
+      <!-- SECTION 3: SMART GROCERY & GOOGLE KEEP EXPORTER -->
+      <section class="card-panel tab-pane" data-pane="shop" aria-label="Aldi and Lidl Shopping List">
+        <div class="section-header">
+          <div>
+            <h2 class="section-title">🛒 Aldi / Lidl Shopping List</h2>
+            <p class="section-desc">Combines planned meals + Out of Stock items. Ticks stay saved offline while you walk the aisles.</p>
+          </div>
+          <div class="action-row">
+            <button type="button" id="aiPackAuditBtn" data-action="ai-pack-audit" class="btn btn-purple-soft">
+              ✨ AI Pack Audit
+            </button>
+            <button type="button" data-action="copy-keep" class="btn btn-emerald">
+              📋 Copy for Keep
+            </button>
+            <button type="button" data-action="share-keep" class="btn btn-amber">
+              📲 Send to Keep
+            </button>
+          </div>
+        </div>
+
+        <!-- Trolley Progress & Finish Shop Restock -->
+        <div id="trolleyProgressWrap" class="trolley-bar-wrap hidden">
+          <div class="trolley-bar-top">
+            <span id="trolleyProgressText" class="text-emerald">0 of 0 items in trolley</span>
+            <div class="action-row">
+              <button type="button" data-action="clear-checked" class="btn btn-sm btn-surface">Uncheck All</button>
+              <button type="button" id="finishShopBtn" data-action="finish-shop" class="btn btn-sm btn-emerald">✅ Finish Shop &amp; Restock</button>
+            </div>
+          </div>
+          <div class="progress-track">
+            <div id="trolleyProgressFill" class="progress-fill" style="width:0%"></div>
+          </div>
+        </div>
+
+        <!-- Built-in & AI Waste / Pack-Size Warnings -->
+        <div id="wasteWarningsBox" class="alert-box alert-amber hidden"></div>
+        <div id="aiPackAuditBox" class="alert-box alert-purple hidden"></div>
+
+        <!-- Custom One-Off Extra Input -->
+        <div class="input-row">
+          <input id="customExtraInput" type="text" class="text-input-sm" placeholder="Add one-off middle-aisle/household item (e.g. Tin foil, Calpol, Bin bags)..." autocomplete="off" />
+          <button type="button" data-action="add-extra" class="btn btn-surface">+ Add Extra</button>
+        </div>
+
+        <p class="muted-sm">Supermarket Aisle Walkthrough Order (use ↑ ↓ arrows to match your local store):</p>
+        <div id="groceryListContainer" style="display:flex;flex-direction:column;gap:0.75rem;"></div>
+      </section>
+
+      <!-- SECTION 4: THE REGULARS & DISCOVERY BANK -->
+      <section class="card-panel tab-pane" data-pane="recipes" aria-label="The Regulars Recipe Bank">
+        <div class="section-header">
+          <div>
+            <h2 class="section-title">📖 The Regulars Bank</h2>
+            <p class="section-desc">Your family favourites — synced to your Google Sheet &amp; cached offline.</p>
+          </div>
+          <button type="button" data-action="open-new-recipe" class="btn btn-emerald">
+            + Paste / Add Dish
+          </button>
+        </div>
+
+        <!-- Search Input -->
+        <input id="recipeSearchInput" type="search" class="text-input-sm" placeholder="Search dishes or ingredients..." autocomplete="off" />
+
+        <!-- Filter Pills -->
+        <div class="filter-pills" id="recipeFilters">
+          <button type="button" data-action="set-filter" data-filter="ALL" class="filter-btn active">All</button>
+          <button type="button" data-action="set-filter" data-filter="Rush" class="filter-btn">&lt;20m Rush</button>
+          <button type="button" data-action="set-filter" data-filter="Air Fryer" class="filter-btn">CRISPi Air Fryer</button>
+          <button type="button" data-action="set-filter" data-filter="Blender" class="filter-btn">Blender &amp; Soup</button>
+          <button type="button" data-action="set-filter" data-filter="Hob" class="filter-btn">The Hob</button>
+        </div>
+
+        <div id="regularsList" class="regulars-list"></div>
+      </section>
+
+    </div>
+  </main>
+
+  <!-- MOBILE BOTTOM NAVIGATION BAR -->
+  <nav class="mobile-nav" id="mobileNav" aria-label="Main sections">
+    <button type="button" class="nav-tab active" data-tab="stock">
+      <span class="nav-tab-icon">🧊</span>
+      <span>Stock</span>
+      <span id="navBadgeStock" class="nav-badge warn hidden">0</span>
+    </button>
+    <button type="button" class="nav-tab" data-tab="week">
+      <span class="nav-tab-icon">📅</span>
+      <span>Week</span>
+      <span id="navBadgeWeek" class="nav-badge hidden">0</span>
+    </button>
+    <button type="button" class="nav-tab" data-tab="shop">
+      <span class="nav-tab-icon">🛒</span>
+      <span>Shop</span>
+      <span id="navBadgeShop" class="nav-badge hidden">0</span>
+    </button>
+    <button type="button" class="nav-tab" data-tab="recipes">
+      <span class="nav-tab-icon">📖</span>
+      <span>Recipes</span>
+      <span id="navBadgeRecipes" class="nav-badge hidden">0</span>
+    </button>
+  </nav>
+
+  <!-- MODAL: TOUCH-FRIENDLY MOVE ZONE -->
+  <div id="moveZoneModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="moveZoneTitle">
+    <div class="modal-card modal-sm">
+      <div class="modal-header">
+        <h3 class="modal-title" id="moveZoneTitle">Move Item</h3>
+        <button type="button" data-action="close-modal" data-modal="moveZoneModal" class="btn btn-sm btn-surface">✕</button>
+      </div>
+      <p class="muted-sm">Move <strong id="moveZoneItemName" class="text-emerald"></strong> to:</p>
+      <div class="grid-2">
+        <button type="button" data-action="confirm-move-zone" data-zone="Fridge" class="btn btn-emerald-soft btn-lg">🥬 Fridge</button>
+        <button type="button" data-action="confirm-move-zone" data-zone="Freezer" class="btn btn-sky-soft btn-lg">❄️ Freezer</button>
+        <button type="button" data-action="confirm-move-zone" data-zone="Cupboard" class="btn btn-amber-soft btn-lg">🥫 Cupboard</button>
+        <button type="button" data-action="confirm-move-zone" data-zone="Out of Stock" class="btn btn-rose-soft btn-lg">🛒 Out of Stock</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: PICK MEAL FOR DAY -->
+  <div id="pickMealModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="pickMealTitle">
+    <div class="modal-card modal-md">
+      <div class="modal-header">
+        <h3 class="modal-title" id="pickMealTitle">Select Meal</h3>
+        <button type="button" data-action="close-modal" data-modal="pickMealModal" class="btn btn-sm btn-surface">✕</button>
+      </div>
+      <div>
+        <p class="muted-sm fw-bold" style="text-transform:uppercase;letter-spacing:0.05em;margin-bottom:0.45rem;">Quick Utility Slots (Zero Shopping)</p>
+        <div class="grid-3">
+          <button type="button" data-action="assign-utility" data-title="Freezer / Leftover Raid" class="btn btn-sky-soft">🧊 Freezer Raid</button>
+          <button type="button" data-action="assign-utility" data-title="Takeaway / Eating Out" class="btn btn-purple-soft">🍕 Takeaway</button>
+          <button type="button" data-action="assign-utility" data-title="Pantry / Toastie Raid" class="btn btn-amber-soft">🥪 Pantry Raid</button>
+        </div>
+      </div>
+      <input id="pickMealSearch" type="search" class="text-input-sm" placeholder="Filter recipes..." autocomplete="off" />
+      <div id="modalRecipePickerList" class="modal-scroll" style="max-height:48dvh;"></div>
+    </div>
+  </div>
+
+  <!-- MODAL: CHOOSE DAY FOR RECIPE -->
+  <div id="selectDayForRecipeModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="selectDayModalTitle">
+    <div class="modal-card modal-sm">
+      <div class="modal-header">
+        <h3 class="modal-title" id="selectDayModalTitle">Choose Day</h3>
+        <button type="button" data-action="close-modal" data-modal="selectDayForRecipeModal" class="btn btn-sm btn-surface">✕</button>
+      </div>
+      <p class="muted-sm">Which night would you like to plan <strong id="selectDayRecipeName" class="text-emerald"></strong>?</p>
+      <div id="selectDayButtonsGrid" class="modal-scroll"></div>
+    </div>
+  </div>
+
+  <!-- MODAL: COOK ONCE, EAT TWICE -->
+  <div id="batchModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="batchModalTitle">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 class="modal-title" id="batchModalTitle">♻️ Cook Once, Eat Twice</h3>
+        <button type="button" data-action="close-modal" data-modal="batchModal" class="btn btn-sm btn-surface">✕</button>
+      </div>
+      <p class="muted-sm">Double core meat/protein on <strong id="batchSourceDayName" class="text-emerald"></strong> and link Day 2 leftovers to:</p>
+      <div>
+        <label for="batchTargetDaySelect" class="muted-sm" style="display:block;margin-bottom:0.3rem;">Target Follow-up Day:</label>
+        <select id="batchTargetDaySelect" class="text-input-sm"></select>
+      </div>
+      <div id="batchOptionsContainer" style="display:flex;flex-direction:column;gap:0.5rem;"></div>
+      <button type="button" id="aiBatchGenBtn" data-action="ai-batch-gen" class="btn btn-indigo-soft btn-full">
+        ✨ Ask AI to Invent 2 New Leftover Transformers
+      </button>
+    </div>
+  </div>
+
+  <!-- MODAL: KITCHEN COOKING MODE & AI PREVIEW -->
+  <div id="cookingModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="cookModalTitle">
+    <div class="modal-card modal-lg">
+      <div class="modal-header" style="border-bottom:1px solid var(--border-subtle);padding-bottom:0.75rem;">
+        <div>
+          <div class="action-row" style="margin-bottom:0.3rem;">
+            <span class="tag tag-batch" id="cookModalModePill">👨‍🍳 Kitchen Counter Mode</span>
+            <span id="wakeLockBadge" class="tag tag-sky">☀️ Screen Awake</span>
+          </div>
+          <h2 id="cookModalTitle" class="modal-title" style="font-size:1.2rem;">Recipe Title</h2>
+          <p id="cookModalMeta" class="muted-sm mt-1"></p>
+        </div>
+        <button type="button" data-action="close-cooking" class="btn btn-surface">✕ Close</button>
+      </div>
+
+      <!-- AI Preview Action Bar -->
+      <div id="previewActionBanner" class="alert-box alert-emerald hidden" style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:0.5rem;">
+        <span class="fw-bold">✨ Previewing AI-Invented Dish — Want to keep it?</span>
+        <div class="action-row">
+          <button type="button" id="previewSaveRegBtn" class="btn btn-sm btn-surface">+ Save to Regulars</button>
+          <button type="button" id="previewSlotWeekBtn" class="btn btn-sm btn-emerald">+ Choose Day in Week</button>
+        </div>
+      </div>
+
+      <!-- Portion Scale & Quick Timer Bar -->
+      <div class="modal-subbox" style="gap:0.6rem;">
+        <div class="section-header" style="align-items:center;">
+          <div class="action-row">
+            <span class="muted-sm fw-bold">⚖️ Batch Scale:</span>
+            <button type="button" data-action="set-cook-scale" data-scale="0.5" class="btn btn-sm btn-surface cook-scale-btn">0.5x</button>
+            <button type="button" data-action="set-cook-scale" data-scale="1" class="btn btn-sm btn-emerald cook-scale-btn">1x</button>
+            <button type="button" data-action="set-cook-scale" data-scale="2" class="btn btn-sm btn-surface cook-scale-btn">2x Batch</button>
+          </div>
+          <div class="action-row">
+            <span class="muted-sm fw-bold">⏱️ Quick Timer:</span>
+            <button type="button" data-action="start-timer" data-mins="5" data-label="5m Timer" class="btn btn-sm btn-amber-soft">+5m</button>
+            <button type="button" data-action="start-timer" data-mins="10" data-label="10m Timer" class="btn btn-sm btn-amber-soft">+10m</button>
+            <button type="button" data-action="start-timer" data-mins="15" data-label="15m Timer" class="btn btn-sm btn-amber-soft">+15m</button>
+          </div>
+        </div>
+
+        <div id="activeTimersBar" class="active-timers-bar hidden"></div>
+
+        <hr class="divider" />
+
+        <div class="section-header" style="align-items:center;">
+          <div class="muted-sm">
+            <strong class="text-amber">🔥 Method:</strong>
+            <span id="airFryerConversionText">Tuned for CRISPi, Blender &amp; The Hob</span>
+          </div>
+          <div class="action-row">
+            <button type="button" id="dirtyApplianceBtn" data-action="ai-dirty-appliance" class="btn btn-sm btn-rose-soft">
+              🔄 CRISPi / Blender Dirty? Oven &amp; Hob
+            </button>
+            <button type="button" data-action="ai-convert-appliance" class="btn btn-sm btn-emerald-soft">
+              ⚡ Use CRISPi / Blender
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div class="cook-grid">
+        <div class="cook-box">
+          <h4 class="cook-box-title">Scaled Ingredients</h4>
+          <ul id="cookModalIngredients" class="cook-ingredients-list"></ul>
+        </div>
+        <div class="cook-box">
+          <h4 class="cook-box-title">Step-by-Step Method <span class="muted-sm" style="text-transform:none;font-weight:500;">(tap step to tick off)</span></h4>
+          <ol id="cookModalSteps" class="cook-steps-list"></ol>
+        </div>
+      </div>
+
+      <!-- Missing Ingredient / Substitute Assistant -->
+      <div class="modal-subbox">
+        <div class="fw-bold text-indigo" style="font-size:0.78rem;">🧪 Missing an Ingredient? Ask AI Substitute Assistant (Checks Your Stock &amp; Spices)</div>
+        <div class="input-row">
+          <input id="subQueryInput" type="text" class="text-input-sm" placeholder="e.g. Out of sour cream / passata / cornflour — what can I use?" autocomplete="off" />
+          <button type="button" data-action="ask-substitute" class="btn btn-indigo">Ask AI</button>
+        </div>
+        <div id="subAnswerBox" class="alert-box alert-sky hidden"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: SPICES & BASICS -->
+  <div id="staplesModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="staplesModalTitle">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 class="modal-title" id="staplesModalTitle">🧂 Spices &amp; Basics Checklist</h3>
+        <button type="button" data-action="close-modal" data-modal="staplesModal" class="btn btn-sm btn-surface">✕</button>
+      </div>
+      <p class="muted-sm">Checked items are background pantry assumptions (oil, salt, spices, stock cubes) so they never clutter your Cupboard chips or Google Keep list. Untick anything you've run out of.</p>
+      <div id="staplesChecklist" class="staples-grid"></div>
+      <div class="input-row">
+        <input id="newStapleInput" type="text" class="text-input-sm" placeholder="Add spice/basic (e.g. Smoked Paprika)..." autocomplete="off" />
+        <button type="button" data-action="add-staple" class="btn btn-emerald">+ Add</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: PASTE WEB RECIPE OR ADD / EDIT DISH -->
+  <div id="newRecipeModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="newRecipeModalTitle">
+    <div class="modal-card modal-md">
+      <div class="modal-header">
+        <h3 class="modal-title" id="newRecipeModalTitle">📋 Paste Any Recipe or Add Dish</h3>
+        <button type="button" data-action="close-modal" data-modal="newRecipeModal" class="btn btn-sm btn-surface">✕</button>
+      </div>
+
+      <input type="hidden" id="editingRecipeId" value="" />
+
+      <div id="aiPasteWrapper" class="modal-subbox emerald">
+        <label for="rawRecipePasteInput" class="fw-bold text-emerald" style="font-size:0.78rem;">✨ Paste Raw Recipe Text or Type Any Dish Name</label>
+        <p class="muted-sm">AI automatically adapts the method for your <b>CRISPi air fryer</b>, <b>blender/soup maker</b>, and <b>the hob</b>.</p>
+        <textarea id="rawRecipePasteInput" rows="3" class="text-input-sm" placeholder="Paste messy web recipe here or type e.g. 'Creamy Tomato &amp; Chorizo Soup'..."></textarea>
+        <button type="button" id="parseRecipeBtn" data-action="parse-recipe-ai" class="btn btn-emerald btn-full">
+          🤖 Parse &amp; Auto-Adapt Recipe
+        </button>
+      </div>
+
+      <div class="grid-2">
+        <input id="recName" type="text" class="text-input-sm" style="grid-column:span 2;" placeholder="Dish Name" />
+        <select id="recPrep" class="text-input-sm">
+          <option value="Rush">&lt;20m Rush</option>
+          <option value="Standard">30m Standard</option>
+          <option value="Weekend">Weekend Project</option>
+        </select>
+        <select id="recAppliance" class="text-input-sm">
+          <option value="Air Fryer">CRISPi Air Fryer</option>
+          <option value="Blender">Blender &amp; Soup Maker</option>
+          <option value="Hob">The Hob</option>
+          <option value="One-Pot / Caravan">One-Pot / Caravan</option>
+          <option value="Oven">Oven</option>
+        </select>
+      </div>
+      <textarea id="recIngredientsRaw" rows="4" class="text-input-sm" placeholder="Ingredients (Name | Qty | Unit | Aisle)&#10;Chicken Breasts | 500 | g | Meat &amp; Fish&#10;Bell Peppers | 2 | whole | Produce &amp; Bakery"></textarea>
+      <textarea id="recStepsRaw" rows="3" class="text-input-sm" placeholder="Cooking steps (one per line)..."></textarea>
+      <input id="recTransformerRaw" type="text" class="text-input-sm" placeholder="Auto-generated Leftover Transformer (e.g. Loaded Chicken Quesadillas | Tortilla Wraps)" />
+      <button type="button" id="saveRecipeBtn" data-action="save-recipe" class="btn btn-emerald btn-lg btn-full">
+        Save Dish to Regulars (Syncs to Google Sheet)
+      </button>
+    </div>
+  </div>
+
+  <!-- MODAL: FAMILY SYNC, GEMINI API KEY, INSTALL & BACKUP -->
+  <div id="syncModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="syncModalTitle">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 class="modal-title" id="syncModalTitle">☁️ Family Sync, AI &amp; App Setup</h3>
+        <button type="button" data-action="close-modal" data-modal="syncModal" class="btn btn-sm btn-surface">✕</button>
+      </div>
+
+      <div class="modal-subbox sky">
+        <div class="fw-bold text-sky" style="font-size:0.78rem;">☁️ Google Sheet Live Database Webhook</div>
+        <p class="muted-sm">Paste the <code>/exec</code> URL from your Google Apps Script here. All recipes, inventory, and plans live in your Sheet.</p>
+        <input id="cloudUrlInput" type="url" class="text-input-sm" placeholder="https://script.google.com/macros/s/.../exec" />
+        <div class="flex-row">
+          <button type="button" data-action="save-cloud-url" class="btn btn-sky" style="flex:1;">Save Webhook</button>
+          <button type="button" data-action="pull-cloud" class="btn btn-surface">Pull Now</button>
+        </div>
+      </div>
+
+      <div class="modal-subbox amber">
+        <div class="fw-bold text-amber" style="font-size:0.78rem;">🤖 Google Gemini API Key</div>
+        <p class="muted-sm">Stored locally on this device and included when you share a Sync Link with Gaia so you only set it up once.</p>
+        <input id="apiKeyInput" type="password" class="text-input-sm" placeholder="AIzaSy..." autocomplete="off" />
+        <button type="button" data-action="save-api-key" class="btn btn-amber btn-full">Save Gemini Key</button>
+      </div>
+
+      <div class="modal-subbox emerald">
+        <div class="fw-bold text-emerald" style="font-size:0.78rem;">📲 1-Tap Family Setup Link</div>
+        <p class="muted-sm">Shares your Google Sheet Webhook URL and Gemini API key in one link so another phone connects immediately.</p>
+        <div class="flex-row">
+          <button type="button" data-action="share-sync" class="btn btn-emerald" style="flex:1;">🔗 Share Setup Link</button>
+          <button type="button" data-action="import-sync" class="btn btn-surface">Paste Code</button>
+        </div>
+      </div>
+
+      <div class="modal-subbox">
+        <div class="fw-bold" style="font-size:0.78rem;">📱 Install as Home Screen App (PWA)</div>
+        <p id="installGuideText" class="muted-sm">
+          <b>Android / Chrome / Edge:</b> Tap <b>Install App</b> in the header (or browser menu → Add to Home screen).<br />
+          <b>iPhone / iPad Safari:</b> Tap the <b>Share</b> button (⬆️) then choose <b>Add to Home Screen</b>.
+        </p>
+        <button type="button" id="modalInstallBtn" data-action="trigger-install" class="btn btn-emerald-soft btn-full hidden">
+          📲 Install Family Kitchen Hub Now
+        </button>
+      </div>
+
+      <div class="modal-subbox">
+        <div class="fw-bold" style="font-size:0.78rem;">💾 Local JSON Backup</div>
+        <p class="muted-sm">Download a snapshot of your recipes, stock, and weekly plan — or restore from a backup file anytime.</p>
+        <div class="flex-row">
+          <button type="button" data-action="export-backup" class="btn btn-surface" style="flex:1;">⬇️ Export Backup</button>
+          <label class="btn btn-surface" style="flex:1;cursor:pointer;">
+            ⬆️ Restore Backup
+            <input id="importBackupInput" type="file" accept="application/json" class="hidden" />
+          </label>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TOAST NOTIFICATION -->
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+  <script src="./app.js" defer></script>
+</body>
+</html>

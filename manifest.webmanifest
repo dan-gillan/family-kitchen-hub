@@ -1,0 +1,79 @@
+{
+  "name": "Family Kitchen Hub",
+  "short_name": "Kitchen Hub",
+  "description": "Offline-first family kitchen inventory, 7-day meal planner, batch leftover tracker, and Aldi/Lidl shopping list with Gemini AI.",
+  "id": "./",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "display_override": ["window-controls-overlay", "standalone", "minimal-ui"],
+  "orientation": "portrait-primary",
+  "background_color": "#020617",
+  "theme_color": "#0f172a",
+  "categories": ["food", "lifestyle", "productivity"],
+  "icons": [
+    {
+      "src": "./icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "./icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Shopping List",
+      "short_name": "Shop",
+      "description": "Open your Aldi / Lidl aisle checklist",
+      "url": "./index.html?tab=shop",
+      "icons": [{ "src": "./icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "7-Day Meal Board",
+      "short_name": "Week",
+      "description": "View this week's dinners and leftovers",
+      "url": "./index.html?tab=week",
+      "icons": [{ "src": "./icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "Kitchen Stock",
+      "short_name": "Stock",
+      "description": "Check Fridge, Freezer & Cupboard stock",
+      "url": "./index.html?tab=stock",
+      "icons": [{ "src": "./icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "Add / Paste Recipe",
+      "short_name": "Add Dish",
+      "description": "Paste a recipe and adapt it with AI",
+      "url": "./index.html?action=add-recipe",
+      "icons": [{ "src": "./icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    }
+  ],
+  "share_target": {
+    "action": "./index.html",
+    "method": "GET",
+    "params": {
+      "title": "share_title",
+      "text": "share_text",
+      "url": "share_url"
+    }
+  }
+}
